@@ -54,7 +54,11 @@ export async function initDatabase() {
         // Add new columns if they don't exist
         await query(`
           ALTER TABLE todos
-          ADD COLUMN IF NOT EXISTS description TEXT,
+          ADD COLUMN IF NOT EXISTS description TEXT
+        `);
+
+        await query(`
+          ALTER TABLE todos
           ADD COLUMN IF NOT EXISTS status VARCHAR(50) DEFAULT 'not started'
         `);
 
