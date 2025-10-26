@@ -26,11 +26,20 @@ export default function AuthForm() {
       });
 
       if (result?.error) {
-        setError(result.error);
+        // Provide more descriptive error messages
+        if (result.error === "CredentialsSignin") {
+          if (isLogin) {
+            setError("Invalid email or password. Please check your credentials and try again.");
+          } else {
+            setError("An account with this email already exists. Please sign in instead.");
+          }
+        } else {
+          setError("An error occurred during sign in. Please try again.");
+        }
         setLoading(false);
       } else if (result?.ok) {
         // Redirect on success
-        window.location.href = "/";
+        window.location.href = "/dashboard";
       }
     } catch (err: any) {
       setError(err.message || "An error occurred");
