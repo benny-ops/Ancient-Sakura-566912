@@ -22,16 +22,18 @@ export default function AuthForm() {
         password,
         action: isLogin ? "login" : "register",
         name: isLogin ? undefined : name,
-        redirect: true,
-        callbackUrl: "/",
+        redirect: false,
       });
 
       if (result?.error) {
         setError(result.error);
+        setLoading(false);
+      } else if (result?.ok) {
+        // Redirect on success
+        window.location.href = "/";
       }
     } catch (err: any) {
       setError(err.message || "An error occurred");
-    } finally {
       setLoading(false);
     }
   };
