@@ -7,6 +7,7 @@ interface ExtractedTodo {
   title: string;
   description?: string;
   status?: string;
+  selected?: boolean;
 }
 
 export default function TodoList() {
@@ -184,7 +185,8 @@ export default function TodoList() {
       }
 
       if (data.todos && data.todos.length > 0) {
-        setExtractedTodos(data.todos);
+        // Initialize all extracted todos with selected=true
+        setExtractedTodos(data.todos.map((todo: ExtractedTodo) => ({ ...todo, selected: true })));
       } else {
         setError("No todos found in the image. Make sure the image contains a clear table or list.");
       }
@@ -198,17 +200,22 @@ export default function TodoList() {
   };
 
   const addExtractedTodos = async () => {
-    if (extractedTodos.length === 0) return;
+    const selectedTodos = extractedTodos.filter(todo => todo.selected);
+    if (selectedTodos.length === 0) return;
 
     setLoading(true);
     const addedTodos: Todo[] = [];
 
     try {
-      for (const extractedTodo of extractedTodos) {
+      for (const extractedTodo of selectedTodos) {
         const response = await fetch("/api/todos", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(extractedTodo),
+          body: JSON.stringify({
+            title: extractedTodo.title,
+            description: extractedTodo.description,
+            status: extractedTodo.status || "not started",
+          }),
         });
 
         if (response.ok) {
@@ -228,8 +235,27 @@ export default function TodoList() {
     }
   };
 
-  const removeExtractedTodo = (index: number) => {
-    setExtractedTodos(extractedTodos.filter((_, i) => i !== index));
+  const toggleExtractedTodo = (index: number) => {
+    setExtractedTodos(
+      extractedTodos.map((todo, i) =>
+        i === index ? { ...todo, selected: !todo.selected } : todo
+      )
+    );
+  };
+
+  const updateExtractedTodo = (index: number, field: 'title' | 'description', value: string) => {
+    setExtractedTodos(
+      extractedTodos.map((todo, i) =>
+        i === index ? { ...todo, [field]: value } : todo
+      )
+    );
+  };
+
+  const toggleAllExtractedTodos = () => {
+    const allSelected = extractedTodos.every(todo => todo.selected);
+    setExtractedTodos(
+      extractedTodos.map(todo => ({ ...todo, selected: !allSelected }))
+    );
   };
 
   if (loading) {
@@ -334,39 +360,64 @@ export default function TodoList() {
       {/* Extracted Todos Preview */}
       {extractedTodos.length > 0 && (
         <div className="mb-6 bg-white p-6 rounded-lg shadow border-2 border-purple-200">
-          <h3 className="text-lg font-semibold mb-4 text-gray-900">
-            ✨ Extracted Todos ({extractedTodos.length})
-          </h3>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">
+              ✨ Extracted Todos ({extractedTodos.filter(t => t.selected).length} of {extractedTodos.length} selected)
+            </h3>
+            <button
+              onClick={toggleAllExtractedTodos}
+              className="text-sm text-purple-600 hover:text-purple-800 font-medium"
+            >
+              {extractedTodos.every(todo => todo.selected) ? 'Deselect All' : 'Select All'}
+            </button>
+          </div>
           <p className="text-sm text-gray-600 mb-4">
-            Review the extracted todos below and click "Add All" to save them to your list.
+            Edit the todos below, select which ones you want to add, then click "Add Selected" to save them to your list.
           </p>
           <div className="space-y-3 mb-4">
             {extractedTodos.map((todo, index) => (
               <div
                 key={index}
-                className="flex items-start justify-between p-3 bg-purple-50 border border-purple-200 rounded-lg"
+                className={`flex items-start gap-3 p-4 rounded-lg border-2 transition-colors ${
+                  todo.selected
+                    ? 'bg-purple-50 border-purple-300'
+                    : 'bg-gray-50 border-gray-200'
+                }`}
               >
-                <div className="flex-1">
-                  <h4 className="font-semibold text-gray-900">{todo.title}</h4>
-                  {todo.description && (
-                    <p className="text-sm text-gray-600 mt-1">{todo.description}</p>
-                  )}
+                <div className="flex items-start pt-3">
+                  <input
+                    type="checkbox"
+                    checked={todo.selected}
+                    onChange={() => toggleExtractedTodo(index)}
+                    className="w-5 h-5 text-purple-600 rounded focus:ring-purple-500 focus:ring-2 cursor-pointer"
+                  />
                 </div>
-                <button
-                  onClick={() => removeExtractedTodo(index)}
-                  className="ml-3 px-2 py-1 text-red-600 hover:bg-red-50 rounded text-sm"
-                >
-                  Remove
-                </button>
+                <div className="flex-1 space-y-2">
+                  <input
+                    type="text"
+                    value={todo.title}
+                    onChange={(e) => updateExtractedTodo(index, 'title', e.target.value)}
+                    placeholder="Title"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-gray-900 font-semibold"
+                  />
+                  <textarea
+                    value={todo.description || ''}
+                    onChange={(e) => updateExtractedTodo(index, 'description', e.target.value)}
+                    placeholder="Description (optional)"
+                    rows={2}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-gray-900 text-sm resize-none"
+                  />
+                </div>
               </div>
             ))}
           </div>
           <div className="flex gap-3">
             <button
               onClick={addExtractedTodos}
-              className="flex-1 px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium"
+              disabled={extractedTodos.filter(t => t.selected).length === 0}
+              className="flex-1 px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              ✓ Add All to My Todos
+              ✓ Add Selected ({extractedTodos.filter(t => t.selected).length}) to My Todos
             </button>
             <button
               onClick={() => setExtractedTodos([])}
