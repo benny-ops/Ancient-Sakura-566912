@@ -3,6 +3,12 @@
 import { useState, useEffect } from "react";
 import type { Todo, TodoStatus } from "@/lib/types";
 
+interface ExtractedTodo {
+  title: string;
+  description?: string;
+  status?: string;
+}
+
 export default function TodoList() {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [newTodo, setNewTodo] = useState("");
@@ -12,6 +18,9 @@ export default function TodoList() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [extractedTodos, setExtractedTodos] = useState<ExtractedTodo[]>([]);
+  const [showHeicWarning, setShowHeicWarning] = useState(false);
 
   useEffect(() => {
     fetchTodos();
@@ -142,6 +151,87 @@ export default function TodoList() {
     }
   };
 
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Reset states
+    setShowHeicWarning(false);
+    setError("");
+    setExtractedTodos([]);
+
+    setUploadingPhoto(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+
+      const response = await fetch("/api/textract", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        if (data.error === "HEIC_FORMAT") {
+          setShowHeicWarning(true);
+          setError(data.message);
+        } else {
+          setError(data.error || "Failed to process image");
+        }
+        return;
+      }
+
+      if (data.todos && data.todos.length > 0) {
+        setExtractedTodos(data.todos);
+      } else {
+        setError("No todos found in the image. Make sure the image contains a clear table or list.");
+      }
+    } catch (err) {
+      setError("An error occurred while processing the image");
+    } finally {
+      setUploadingPhoto(false);
+      // Reset the file input
+      e.target.value = "";
+    }
+  };
+
+  const addExtractedTodos = async () => {
+    if (extractedTodos.length === 0) return;
+
+    setLoading(true);
+    const addedTodos: Todo[] = [];
+
+    try {
+      for (const extractedTodo of extractedTodos) {
+        const response = await fetch("/api/todos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(extractedTodo),
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          addedTodos.push(data.todo);
+        }
+      }
+
+      // Add all new todos to the beginning of the list
+      setTodos([...addedTodos, ...todos]);
+      setExtractedTodos([]);
+      setError("");
+    } catch (err) {
+      setError("An error occurred while adding extracted todos");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const removeExtractedTodo = (index: number) => {
+    setExtractedTodos(extractedTodos.filter((_, i) => i !== index));
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center items-center p-8">
@@ -180,6 +270,113 @@ export default function TodoList() {
           </button>
         </div>
       </form>
+
+      {/* Photo Upload Section */}
+      <div className="mb-6 bg-white p-6 rounded-lg shadow">
+        <h3 className="text-lg font-semibold mb-4 text-gray-900">
+          📸 Scan Handwritten Todos
+        </h3>
+        <p className="text-sm text-gray-600 mb-4">
+          Take a photo of your handwritten todo list or table and we'll automatically extract the tasks using AI.
+        </p>
+        <div className="flex items-center gap-3">
+          <label className="flex-1">
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handlePhotoUpload}
+              className="hidden"
+              disabled={uploadingPhoto}
+            />
+            <div
+              className={`w-full px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium text-center cursor-pointer ${
+                uploadingPhoto ? "opacity-50 cursor-not-allowed" : ""
+              }`}
+            >
+              {uploadingPhoto ? "Processing..." : "📷 Take/Upload Photo"}
+            </div>
+          </label>
+        </div>
+        <p className="text-xs text-gray-500 mt-2">
+          Supports JPEG and PNG. For best results, use a clear photo with good lighting.
+        </p>
+      </div>
+
+      {/* HEIC Warning */}
+      {showHeicWarning && (
+        <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+          <h4 className="font-semibold text-yellow-900 mb-2">
+            📱 iPhone Users: HEIC Format Not Supported
+          </h4>
+          <p className="text-sm text-yellow-800 mb-3">
+            AWS Textract cannot process HEIC format images. Please convert to JPEG:
+          </p>
+          <div className="text-sm text-yellow-800 space-y-2">
+            <p className="font-semibold">To change your camera settings (for future photos):</p>
+            <ol className="list-decimal list-inside space-y-1 ml-2">
+              <li>Open the Settings app</li>
+              <li>Scroll down and tap "Camera"</li>
+              <li>Tap "Formats"</li>
+              <li>Select "Most Compatible" (saves as JPEG)</li>
+            </ol>
+            <p className="font-semibold mt-3">For existing photos:</p>
+            <ol className="list-decimal list-inside space-y-1 ml-2">
+              <li>Open Photos app and select the photo</li>
+              <li>Tap the Share button</li>
+              <li>Scroll down and tap "Save to Files"</li>
+              <li>Choose JPEG format when saving</li>
+            </ol>
+          </div>
+        </div>
+      )}
+
+      {/* Extracted Todos Preview */}
+      {extractedTodos.length > 0 && (
+        <div className="mb-6 bg-white p-6 rounded-lg shadow border-2 border-purple-200">
+          <h3 className="text-lg font-semibold mb-4 text-gray-900">
+            ✨ Extracted Todos ({extractedTodos.length})
+          </h3>
+          <p className="text-sm text-gray-600 mb-4">
+            Review the extracted todos below and click "Add All" to save them to your list.
+          </p>
+          <div className="space-y-3 mb-4">
+            {extractedTodos.map((todo, index) => (
+              <div
+                key={index}
+                className="flex items-start justify-between p-3 bg-purple-50 border border-purple-200 rounded-lg"
+              >
+                <div className="flex-1">
+                  <h4 className="font-semibold text-gray-900">{todo.title}</h4>
+                  {todo.description && (
+                    <p className="text-sm text-gray-600 mt-1">{todo.description}</p>
+                  )}
+                </div>
+                <button
+                  onClick={() => removeExtractedTodo(index)}
+                  className="ml-3 px-2 py-1 text-red-600 hover:bg-red-50 rounded text-sm"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-3">
+            <button
+              onClick={addExtractedTodos}
+              className="flex-1 px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium"
+            >
+              ✓ Add All to My Todos
+            </button>
+            <button
+              onClick={() => setExtractedTodos([])}
+              className="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-lg">
