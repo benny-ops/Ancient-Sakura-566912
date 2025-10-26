@@ -243,7 +243,7 @@ export default function TodoList() {
     );
   };
 
-  const updateExtractedTodo = (index: number, field: 'title' | 'description', value: string) => {
+  const updateExtractedTodo = (index: number, field: 'title' | 'description' | 'status', value: string) => {
     setExtractedTodos(
       extractedTodos.map((todo, i) =>
         i === index ? { ...todo, [field]: value } : todo
@@ -407,6 +407,22 @@ export default function TodoList() {
                     rows={2}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-gray-900 text-sm resize-none"
                   />
+                  <div className="flex items-center gap-2">
+                    <label className="text-sm font-medium text-gray-700">
+                      Status:
+                    </label>
+                    <select
+                      value={todo.status || 'not started'}
+                      onChange={(e) => updateExtractedTodo(index, 'status', e.target.value)}
+                      className={`px-3 py-1 border rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-purple-500 ${getStatusColor(
+                        (todo.status || 'not started') as TodoStatus
+                      )}`}
+                    >
+                      <option value="not started">Not Started</option>
+                      <option value="in progress">In Progress</option>
+                      <option value="completed">Completed</option>
+                    </select>
+                  </div>
                 </div>
               </div>
             ))}
