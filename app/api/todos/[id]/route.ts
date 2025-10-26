@@ -42,9 +42,15 @@ export async function PATCH(
       paramCount++;
     }
 
-    if (body.completed !== undefined) {
-      updates.push(`completed = $${paramCount}`);
-      values.push(body.completed);
+    if (body.description !== undefined) {
+      updates.push(`description = $${paramCount}`);
+      values.push(body.description.trim());
+      paramCount++;
+    }
+
+    if (body.status !== undefined) {
+      updates.push(`status = $${paramCount}`);
+      values.push(body.status);
       paramCount++;
     }
 
@@ -59,7 +65,7 @@ export async function PATCH(
     values.push(id);
 
     const result = await query(
-      `UPDATE todos SET ${updates.join(", ")} WHERE id = $${paramCount} RETURNING id, title, completed, created_at, updated_at`,
+      `UPDATE todos SET ${updates.join(", ")} WHERE id = $${paramCount} RETURNING id, title, description, status, created_at, updated_at`,
       values
     );
 

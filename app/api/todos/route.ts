@@ -13,7 +13,7 @@ export async function GET() {
     }
 
     const result = await query(
-      "SELECT id, title, completed, created_at, updated_at FROM todos WHERE user_id = $1 ORDER BY created_at DESC",
+      "SELECT id, title, description, status, created_at, updated_at FROM todos WHERE user_id = $1 ORDER BY created_at DESC",
       [session.user.id]
     );
 
@@ -46,8 +46,13 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await query(
-      "INSERT INTO todos (user_id, title, completed) VALUES ($1, $2, $3) RETURNING id, title, completed, created_at, updated_at",
-      [session.user.id, body.title.trim(), body.completed || false]
+      "INSERT INTO todos (user_id, title, description, status) VALUES ($1, $2, $3, $4) RETURNING id, title, description, status, created_at, updated_at",
+      [
+        session.user.id,
+        body.title.trim(),
+        body.description?.trim() || "",
+        body.status || "not started",
+      ]
     );
 
     return NextResponse.json({ todo: result.rows[0] }, { status: 201 });

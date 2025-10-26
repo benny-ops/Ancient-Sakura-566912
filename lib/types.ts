@@ -6,16 +6,20 @@ export interface User {
   created_at: Date;
 }
 
+export type TodoStatus = 'not started' | 'in progress' | 'completed';
+
 export interface Todo {
   id: number;
   user_id: number;
   title: string;
-  completed: boolean;
+  description: string;
+  status: TodoStatus;
   created_at: Date;
   updated_at: Date;
 }
 
 export interface TodoInput {
   title: string;
-  completed?: boolean;
+  description?: string;
+  status?: TodoStatus;
 }
